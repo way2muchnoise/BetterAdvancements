@@ -2,7 +2,7 @@ package betteradvancements.common.util;
 
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public class RenderUtil {
@@ -16,7 +16,7 @@ public class RenderUtil {
             for (int l = 0; l < height; l += textureHeight) {
                 int drawY = y + l;
                 int drawHeight = Math.min(textureHeight, height - l);
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, drawX, drawY, textureX, textureY, drawWidth, drawHeight, 256, 256);
+                guiGraphics.blit(GuiPipeline.TEXTURED, texture, drawX, drawY, textureX, textureY, drawWidth, drawHeight, 256, 256);
             }
         }
     }

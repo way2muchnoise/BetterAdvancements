@@ -16,7 +16,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientAdvancements;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSeenAdvancementsPacket;
 import net.minecraft.util.FormattedCharSequence;
@@ -28,7 +28,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
     private static final Component NO_ADVANCEMENTS_LABEL = Component.translatable("advancements.empty");
     private static final Component TITLE =Component.translatable("gui.advancements");
     private static final int WIDTH = 252, HEIGHT = 140, CORNER_SIZE = 30;
-    private static final int SIDE = 30, TOP = 40, BOTTOM = 30, PADDING = 9;
+    private static final int SIDE = 40, TOP = 40, BOTTOM = 30, PADDING = 9;
     public static final float MIN_ZOOM = 0.4F, MAX_ZOOM = 1.6F, ZOOM_STEP = 0.1F;
     private final ClientAdvancements clientAdvancements;
     private final Map<AdvancementHolder, BetterAdvancementTab> tabs = Maps.newLinkedHashMap();
@@ -36,6 +36,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
     private static int tabPage, maxPages;
     public static float zoom = 1.0F;
     private boolean isScrolling;
+    private boolean leftMouseDown;
     protected int internalWidth, internalHeight;
     public static int uiScaling = 100;
     public static boolean showDebugCoordinates = false;
@@ -72,7 +73,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
         int top = TOP + (height - internalHeight) / 2;
 
         int right = internalWidth - SIDE + (width - internalWidth) / 2;
-        int bottom = internalHeight - SIDE + (height - internalHeight) / 2;
+        int bottom = internalHeight - BOTTOM + (height - internalHeight) / 2;
 
         int width = right - left;
         int height = bottom - top;
@@ -104,11 +105,12 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            this.leftMouseDown = true;
             int left = SIDE + (width - internalWidth) / 2;
             int top = TOP + (height - internalHeight) / 2;
 
             int right = internalWidth - SIDE + (width - internalWidth) / 2;
-            int bottom = internalHeight - SIDE + (height - internalHeight) / 2;
+            int bottom = internalHeight - BOTTOM + (height - internalHeight) / 2;
 
             int width = right - left;
             int height = bottom - top;
@@ -130,15 +132,25 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (this.selectedTab != null) {
             if (minecraft.hasControlDown()) {
+                float oldZoom = zoom;
                 zoom += scrollY > 0 ? ZOOM_STEP : -ZOOM_STEP;
-                zoom = Math.max(MIN_ZOOM, Math.min(zoom, MAX_ZOOM));
+                zoom = Math.clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+                this.selectedTab.zoom(oldZoom, zoom, this.contentWidth(), this.contentHeight());
             } else {
-                this.selectedTab.scroll(scrollX * 16, scrollY * 16, internalWidth - 2 * SIDE - 3 * PADDING, internalHeight - TOP - BOTTOM - 3 * PADDING);
+                this.selectedTab.scroll(scrollX * 16, scrollY * 16, this.contentWidth(), this.contentHeight(), zoom);
             }
             return true;
         } else {
             return false;
         }
+    }
+
+    private int contentWidth() {
+        return internalWidth - 2 * SIDE - 2 * PADDING;
+    }
+
+    private int contentHeight() {
+        return internalHeight - TOP - BOTTOM - 3 * PADDING;
     }
 
     @Override
@@ -157,7 +169,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
         int left = SIDE + (width - internalWidth) / 2;
         int top = TOP + (height - internalHeight) / 2;
 
-        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.leftMouseDown) {
             this.isScrolling = false;
             return false;
         }
@@ -194,7 +206,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
             if (!this.isScrolling) {
                 this.isScrolling = true;
             } else if (this.selectedTab != null) {
-                this.selectedTab.scroll(mouseDeltaX , mouseDeltaY, internalWidth - 2 * SIDE - 3 * PADDING, internalHeight - TOP - BOTTOM - 3 * PADDING);
+                this.selectedTab.scroll(mouseDeltaX, mouseDeltaY, this.contentWidth(), this.contentHeight(), zoom);
             }
         }
 
@@ -204,19 +216,23 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         this.isScrolling = false;
+        this.leftMouseDown = false;
         return super.mouseReleased(event);
     }
 
     /**
      * Draws the screen and all the components in it.
      */
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
 
         int left = SIDE + (width - internalWidth) / 2;
         int top = TOP + (height - internalHeight) / 2;
 
         int right = internalWidth - SIDE + (width - internalWidth) / 2;
-        int bottom = internalHeight - SIDE + (height - internalHeight) / 2;
+        int bottom = internalHeight - BOTTOM + (height - internalHeight) / 2;
 
         int width = right - left;
         int height = bottom - top;
@@ -228,7 +244,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
             Component page = Component.literal(String.format("%d / %d", tabPage + 1, maxPages + 1));
             int textWidth = this.font.width(page);
             guiGraphics.text(this.font, page.getVisualOrderText(), left + (internalWidth - textWidth) / 2 - textWidth, bottom + 8, -1);
-            super.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+            super.extractRenderState(guiGraphics);
         }
         guiGraphics.nextStratum();
         this.renderInside(guiGraphics, mouseX, mouseY, left, top, right, bottom, maxTabs, skip);
@@ -404,21 +420,21 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
 
     public void renderWindow(GuiGraphicsExtractor guiGraphics, int left, int top, int right, int bottom, int maxTabs, int skip) {
         // Top left corner
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Resources.Gui.WINDOW, left, top, 0, 0, CORNER_SIZE, CORNER_SIZE, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, Resources.Gui.WINDOW, left, top, 0, 0, CORNER_SIZE, CORNER_SIZE, 256, 256);
         // Top side
         RenderUtil.renderRepeating(Resources.Gui.WINDOW, guiGraphics, left + CORNER_SIZE, top, internalWidth - CORNER_SIZE - 2*SIDE - CORNER_SIZE, CORNER_SIZE, CORNER_SIZE, 0, WIDTH - CORNER_SIZE - CORNER_SIZE, CORNER_SIZE);
         // Top right corner
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Resources.Gui.WINDOW, right - CORNER_SIZE, top, WIDTH - CORNER_SIZE, 0, CORNER_SIZE, CORNER_SIZE, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, Resources.Gui.WINDOW, right - CORNER_SIZE, top, WIDTH - CORNER_SIZE, 0, CORNER_SIZE, CORNER_SIZE, 256, 256);
         // Left side
         RenderUtil.renderRepeating(Resources.Gui.WINDOW, guiGraphics, left, top + CORNER_SIZE, CORNER_SIZE, bottom - top - 2 * CORNER_SIZE, 0, CORNER_SIZE, CORNER_SIZE, HEIGHT - CORNER_SIZE - CORNER_SIZE);
         // Right side
         RenderUtil.renderRepeating(Resources.Gui.WINDOW, guiGraphics, right - CORNER_SIZE, top + CORNER_SIZE, CORNER_SIZE, bottom - top - 2 * CORNER_SIZE, WIDTH - CORNER_SIZE, CORNER_SIZE, CORNER_SIZE, HEIGHT - CORNER_SIZE - CORNER_SIZE);
         // Bottom left corner
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Resources.Gui.WINDOW, left, bottom - CORNER_SIZE, 0, HEIGHT - CORNER_SIZE, CORNER_SIZE, CORNER_SIZE, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, Resources.Gui.WINDOW, left, bottom - CORNER_SIZE, 0, HEIGHT - CORNER_SIZE, CORNER_SIZE, CORNER_SIZE, 256, 256);
         // Bottom side
         RenderUtil.renderRepeating(Resources.Gui.WINDOW, guiGraphics, left + CORNER_SIZE, bottom - CORNER_SIZE, internalWidth - CORNER_SIZE - 2*SIDE - CORNER_SIZE, CORNER_SIZE, CORNER_SIZE, HEIGHT - CORNER_SIZE, WIDTH - CORNER_SIZE - CORNER_SIZE, CORNER_SIZE);
         // Bottom right corner
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Resources.Gui.WINDOW, right - CORNER_SIZE, bottom - CORNER_SIZE, WIDTH - CORNER_SIZE, HEIGHT - CORNER_SIZE, CORNER_SIZE, CORNER_SIZE, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, Resources.Gui.WINDOW, right - CORNER_SIZE, bottom - CORNER_SIZE, WIDTH - CORNER_SIZE, HEIGHT - CORNER_SIZE, CORNER_SIZE, CORNER_SIZE, 256, 256);
 
         int width = right - left;
         int height = bottom - top;
@@ -478,7 +494,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
         for (AdvancementNode root : tree.roots()) {
             AdvancementHolder rootHolder = root.holder();
             if (!this.tabs.containsKey(rootHolder)) {
-                BetterAdvancementTab newTab = BetterAdvancementTab.create(this.minecraft, this, this.tabs.size(), root, internalWidth - 2 * SIDE, internalHeight - TOP - SIDE);
+                BetterAdvancementTab newTab = BetterAdvancementTab.create(this.minecraft, this, this.tabs.size(), root, internalWidth - 2 * SIDE, internalHeight - TOP - BOTTOM);
                 if (newTab != null) {
                     BetterAdvancementTab oldTab = oldTabs.get(rootHolder);
                     if (oldTab != null) {
@@ -519,12 +535,16 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
 
     @Override
     public void onSelectedTabChanged(AdvancementHolder advancement) {
+        BetterAdvancementTab newTab = this.tabs.get(advancement);
+        if (newTab != null && newTab == this.selectedTab) {
+            return;
+        }
         if (this.selectedTab != null) {
-            this.selectedTab.storeScroll();
+            this.selectedTab.storeScroll(zoom);
         }
         this.selectedTab = this.tabs.get(advancement);
         if (this.selectedTab != null) {
-            this.selectedTab.loadScroll(internalWidth - 2 * SIDE - 3 * PADDING, internalHeight - TOP - BOTTOM - 3 * PADDING);
+            this.selectedTab.loadScroll(this.contentWidth(), this.contentHeight(), zoom);
         }
     }
 

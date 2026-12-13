@@ -3,16 +3,13 @@ package betteradvancements.common.gui;
 import betteradvancements.common.advancements.BetterDisplayInfo;
 import betteradvancements.common.advancements.BetterDisplayInfoRegistry;
 import com.google.common.collect.Maps;
-import com.mojang.datafixers.util.Pair;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.advancements.AdvancementTab;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -24,7 +21,10 @@ import java.util.Optional;
 
 public class BetterAdvancementTab {
     public static boolean doFade = true;
-    public static final Map<AdvancementHolder, Pair<Integer, Integer>> scrollHistory = Maps.newLinkedHashMap();
+    private static final int SCROLL_MARGIN = 16;
+    public static final Map<AdvancementHolder, ScrollPosition> scrollHistory = Maps.newLinkedHashMap();
+
+    public record ScrollPosition(double x, double y, float zoom) {}
 
     private final Minecraft minecraft;
     private final BetterAdvancementsScreen screen;
@@ -39,6 +39,7 @@ public class BetterAdvancementTab {
     private final BetterDisplayInfoRegistry betterDisplayInfos;
 
     protected int scrollX, scrollY;
+    private double exactScrollX, exactScrollY;
     private int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
     private int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
     private float fade;
@@ -80,8 +81,7 @@ public class BetterAdvancementTab {
 
     public void drawContents(GuiGraphicsExtractor guiGraphics, int left, int top, int width, int height, float zoom) {
         if (!this.centered) {
-            this.scrollX = (width - (this.maxX + this.minX)) / 2;
-            this.scrollY = (height - (this.maxY + this.minY)) / 2;
+            this.setScroll((width / zoom - (this.maxX + this.minX)) / 2.0, (height / zoom - (this.maxY + this.minY)) / 2.0);
             this.centered = true;
         }
 
@@ -97,9 +97,9 @@ public class BetterAdvancementTab {
         for (; k <= 1 + width / 16; k++) {
             int l = -1;
             for (;l <= height / 16; l++) {
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, resourcelocation, i + 16 * k, j + 16 * l, 0.0F, 0.0F, 16, 16, 16, 16);
+                guiGraphics.blit(GuiPipeline.TEXTURED, resourcelocation, i + 16 * k, j + 16 * l, 0.0F, 0.0F, 16, 16, 16, 16);
             }
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, resourcelocation, i + 16 * k, j + 16 * l, 0.0F, 0.0F, 16, height % 16, 16, 16);
+            guiGraphics.blit(GuiPipeline.TEXTURED, resourcelocation, i + 16 * k, j + 16 * l, 0.0F, 0.0F, 16, height % 16, 16, 16);
         }
 
         guiGraphics.pose().scale(zoom, zoom);
@@ -125,9 +125,9 @@ public class BetterAdvancementTab {
         }
 
         if (doFade && flag) {
-            this.fade = Mth.clamp(this.fade + 0.02F, 0.0F, 0.3F);
+            this.fade = Math.clamp(this.fade + 0.02F, 0.0F, 0.3F);
         } else {
-            this.fade = Mth.clamp(this.fade - 0.04F, 0.0F, 1.0F);
+            this.fade = Math.clamp(this.fade - 0.04F, 0.0F, 1.0F);
         }
     }
 
@@ -150,14 +150,32 @@ public class BetterAdvancementTab {
         }
     }
 
-    public void scroll(double scrollX, double scrollY, int width, int height) {
-        if (this.maxX - this.minX > width) {
-            this.scrollX = (int)Math.round(Mth.clamp(this.scrollX + scrollX, -(this.maxX - width), -this.minX));
-        }
+    public void scroll(double scrollX, double scrollY, int width, int height, float zoom) {
+        this.setScroll(this.exactScrollX + scrollX / zoom, this.exactScrollY + scrollY / zoom);
+        this.clampScroll(width, height, zoom);
+    }
 
-        if (this.maxY - this.minY > height) {
-            this.scrollY = (int)Math.round(Mth.clamp(this.scrollY + scrollY, -(this.maxY - height), -this.minY));
-        }
+    public void zoom(float oldZoom, float newZoom, int width, int height) {
+        double factor = 1.0 / newZoom - 1.0 / oldZoom;
+        this.setScroll(this.exactScrollX + width / 2.0 * factor, this.exactScrollY + height / 2.0 * factor);
+        this.clampScroll(width, height, newZoom);
+    }
+
+    private void setScroll(double scrollX, double scrollY) {
+        this.exactScrollX = scrollX;
+        this.exactScrollY = scrollY;
+        this.scrollX = (int) Math.round(scrollX);
+        this.scrollY = (int) Math.round(scrollY);
+    }
+
+    private void clampScroll(int width, int height, float zoom) {
+        this.setScroll(clampAxis(this.exactScrollX, width / zoom, this.minX, this.maxX), clampAxis(this.exactScrollY, height / zoom, this.minY, this.maxY));
+    }
+
+    private static double clampAxis(double scroll, double viewSize, int min, int max) {
+        double fromEnd = viewSize - max - SCROLL_MARGIN;
+        double fromStart = -min + SCROLL_MARGIN;
+        return Math.clamp(scroll, Math.min(fromEnd, fromStart), Math.max(fromEnd, fromStart));
     }
 
     public void addAdvancement(AdvancementNode advancementNode) {
@@ -196,30 +214,24 @@ public class BetterAdvancementTab {
         return betterDisplayInfos.get(advancementNode.holder());
     }
 
-    public void storeScroll() {
-        scrollHistory.put(this.rootNode.holder(), Pair.of(scrollX, scrollY));
+    public void storeScroll(float zoom) {
+        if (!this.centered) {
+            return;
+        }
+        scrollHistory.put(this.rootNode.holder(), new ScrollPosition(this.exactScrollX, this.exactScrollY, zoom));
     }
 
-    public void loadScroll(int width, int height) {
-        Pair<Integer, Integer> scroll = scrollHistory.get(this.rootNode.holder());
+    public void loadScroll(int width, int height, float zoom) {
+        ScrollPosition scroll = scrollHistory.get(this.rootNode.holder());
         if (scroll != null) {
             this.centered = true;
-            this.scrollX = scroll.getFirst();
-            this.scrollY = scroll.getSecond();
-
-            if (this.maxX - this.minX > width) {
-                this.scrollX = Mth.clamp(this.scrollX, -(this.maxX - width), -this.minX);
-            }
-
-            if (this.maxY - this.minY > height) {
-                this.scrollY = Mth.clamp(this.scrollY, -(this.maxY - height), -this.minY);
-            }
+            this.setScroll(scroll.x(), scroll.y());
+            this.zoom(scroll.zoom(), zoom, width, height);
         }
     }
 
     public void copyPosition(final BetterAdvancementTab source) {
-        this.scrollX = source.scrollX;
-        this.scrollY = source.scrollY;
+        this.setScroll(source.exactScrollX, source.exactScrollY);
         this.minX = source.minX;
         this.minY = source.minY;
         this.maxX = source.maxX;
