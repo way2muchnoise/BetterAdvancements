@@ -2,8 +2,8 @@ package betteradvancements.common.gui;
 
 import betteradvancements.common.reference.Resources;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.advancements.AdvancementTabType;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -63,7 +63,7 @@ public class BetterAdvancementTabType {
         }
 
         int j = selected ? this.textureY + this.height : this.textureY;
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Resources.Gui.TABS, x + this.getX(index, width, height), y + this.getY(index, width, height), i, j, this.width, this.height, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, Resources.Gui.TABS, x + this.getX(index, width, height), y + this.getY(index, width, height), i, j, this.width, this.height, 256, 256);
     }
 
     public void drawIcon(GuiGraphicsExtractor guiGraphics, int left, int top, int width, int height, int index, ItemStack stack) {

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -21,12 +21,14 @@ public class BetterAdvancementsScreenButton extends AbstractButton {
     }
 
     @Override
-    public void extractContents(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    protected void extractContents(@NotNull GuiGraphicsExtractor guiGraphics) {
         if (this.visible)
         {
+            int mouseX = guiGraphics.mouseX();
+            int mouseY = guiGraphics.mouseY();
             Minecraft mc  = Minecraft.getInstance();
             this.isHovered = mouseX >= this.getX() && mouseY >= this.getY() && mouseX < this.getX() + this.getWidth() && mouseY < this.getY() + this.getHeight();
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, Resources.Gui.TABS, this.getX(), this.getY(), 56, 0, 28, 32, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, Resources.Gui.TABS, this.getX(), this.getY(), 56, 0, 28, 32, 256, 256);
             if (this.isHovered) {
                 guiGraphics.setTooltipForNextFrame(mc.font, Component.translatable("gui.advancements"), mouseX, mouseY);
             }
@@ -36,6 +38,7 @@ public class BetterAdvancementsScreenButton extends AbstractButton {
 
     @Override
     public void onPress(InputWithModifiers input) {
+        assert Minecraft.getInstance().player != null;
         Minecraft.getInstance().setScreenAndShow(new BetterAdvancementsScreen(Minecraft.getInstance().player.connection.getAdvancements()));
     }
 
