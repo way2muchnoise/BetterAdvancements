@@ -65,4 +65,10 @@ public class GuiOpenHandler {
             }
         }
     }
+
+    public void registerEventListeners() {
+        ScreenEvent.Opening.BUS.addListener(this::onGuiOpen);
+        ScreenEvent.Init.Post.BUS.addListener(this::onGuiOpened);
+        ScreenEvent.Init.Pre.BUS.addListener(this::onGuiAboutToOpen);
+    }
 }
