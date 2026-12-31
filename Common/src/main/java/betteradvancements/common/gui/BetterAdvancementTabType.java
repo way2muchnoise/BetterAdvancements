@@ -19,7 +19,12 @@ public class BetterAdvancementTabType {
     public static boolean onlyUseAbove = false;
 
     public static BetterAdvancementTabType getTabType(int width, int height, int index) {
-        int indexOnPage = index % getMaxTabs(width, height);
+        int maxTabs = getMaxTabs(width, height);
+        if (maxTabs <= 0) {
+            return null;
+        }
+
+        int indexOnPage = index % maxTabs;
 
         int tabsAbove = ABOVE.getMax(width, height);
         int tabsRight = RIGHT.getMax(width, height);
@@ -51,8 +56,13 @@ public class BetterAdvancementTabType {
     }
 
     public void draw(GuiGraphicsExtractor guiGraphics, int x, int y, int width, int height, boolean selected, int index) {
+        int max = getMax(width, height);
+        if (max <= 0) {
+            return;
+        }
+
         int i = this.textureX;
-        index %= getMax(width, height);
+        index %= max;
 
         if (index > 0) {
             i += this.width;
@@ -67,6 +77,10 @@ public class BetterAdvancementTabType {
     }
 
     public void drawIcon(GuiGraphicsExtractor guiGraphics, int left, int top, int width, int height, int index, ItemStack stack) {
+        if (getMax(width, height) <= 0) {
+            return;
+        }
+
         int i = left + this.getX(index, width, height);
         int j = top + this.getY(index, width, height);
 
@@ -93,7 +107,8 @@ public class BetterAdvancementTabType {
     }
 
     public int getX(int index, int width, int height) {
-        index %= getMax(width, height);
+        int max = getMax(width, height);
+        index = max > 0 ? index % max : 0;
         return switch (tabType) {
             case ABOVE, BELOW -> (this.width + 4) * index;
             case LEFT -> -this.width + 4;
@@ -102,7 +117,8 @@ public class BetterAdvancementTabType {
     }
 
     public int getY(int index, int width, int height) {
-        index %= getMax(width, height);
+        int max = getMax(width, height);
+        index = max > 0 ? index % max : 0;
         return switch (tabType) {
             case ABOVE -> -this.height + 4;
             case BELOW -> height - 4;
@@ -111,6 +127,9 @@ public class BetterAdvancementTabType {
     }
 
     public boolean isMouseOver(int left, int top, int width, int height, int index, double mouseX, double mouseY) {
+        if (getMax(width, height) <= 0) {
+            return false;
+        }
         int i = left + this.getX(index, width, height);
         int j = top + this.getY(index, width, height);
         return mouseX > i && mouseX < i + this.width && mouseY > j && mouseY < j + this.height;
@@ -118,8 +137,8 @@ public class BetterAdvancementTabType {
 
     private int getMax(int width, int height) {
         return switch (tabType) {
-            case LEFT, RIGHT -> height / 32;
-            case ABOVE, BELOW -> width / 32;
+            case LEFT, RIGHT -> Math.max(0, height / 32);
+            case ABOVE, BELOW -> Math.max(0, width / 32);
             default -> tabType.getMax();
         };
     }
