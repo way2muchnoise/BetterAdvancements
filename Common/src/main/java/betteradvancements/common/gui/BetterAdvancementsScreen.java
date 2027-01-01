@@ -80,12 +80,15 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
 
         int maxTabs = BetterAdvancementTabType.getMaxTabs(width, height);
 
-        if (this.tabs.size() > maxTabs) {
+        if (maxTabs > 0 && this.tabs.size() > maxTabs) {
 
             addRenderableWidget(Button.builder(Component.literal("<"), b -> tabPage = Math.max(tabPage - 1, 0)).pos(left, bottom + 4).size(20, 20).build());
             addRenderableWidget(Button.builder(Component.literal(">"), b -> tabPage = Math.min(tabPage + 1, maxPages)).pos(right - 20, bottom + 4).size(20, 20).build());
             maxPages = this.tabs.size() / maxTabs;
             tabPage = Math.min(tabPage, maxPages);
+        } else {
+            maxPages = 0;
+            tabPage = 0;
         }
     }
 
@@ -119,7 +122,7 @@ public class BetterAdvancementsScreen extends Screen implements ClientAdvancemen
             int skip = tabPage * maxTabs;
 
             for (BetterAdvancementTab tab : this.tabs.values().stream().skip(skip).limit(maxTabs).toList()) {
-                if (tab.isMouseOver(left, top, internalWidth - 2*SIDE, internalHeight - top - BOTTOM, event.x(), event.y())) {
+                if (tab.isMouseOver(left, top, width, height, event.x(), event.y())) {
                     this.clientAdvancements.setSelectedTab(tab.getRootNode().holder(), true);
                     break;
                 }
